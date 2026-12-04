@@ -26,7 +26,7 @@ const headers = {
   'Cache-Control':'no-store',
   'Content-Security-Policy':"default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options':'nosniff',
-  'Referrer-Policy':'no-referrer',
+  'Referrer-Policy':'same-origin',
 };
 const redirect = (location, cookie) => new Response(null, {
   status:303, headers:{ ...headers, Location:location, ...(cookie ? {'Set-Cookie':cookie} : {}) }
