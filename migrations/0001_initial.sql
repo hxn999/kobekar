@@ -1,0 +1,16 @@
+CREATE TABLE IF NOT EXISTS users (
+ id TEXT PRIMARY KEY, handle TEXT UNIQUE NOT NULL, salt TEXT NOT NULL,
+ password TEXT NOT NULL, disabled INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS sessions (
+ token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS letters (
+ id TEXT PRIMARY KEY, sender TEXT NOT NULL REFERENCES users(id),
+ recipient TEXT NOT NULL REFERENCES users(id), body TEXT NOT NULL,
+ created INTEGER NOT NULL, opens INTEGER NOT NULL, reported INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS letters_inbox ON letters(recipient, created DESC);
+CREATE INDEX IF NOT EXISTS letters_sender ON letters(sender, created);
+CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires);
+CREATE TABLE IF NOT EXISTS attempts (client TEXT PRIMARY KEY, window INTEGER NOT NULL, count INTEGER NOT NULL);

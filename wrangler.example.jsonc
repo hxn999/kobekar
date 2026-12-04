@@ -1,0 +1,12 @@
+{
+  "name": "kobekar",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "vars": { "OWNER_HANDLE": "owner" },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "kobekar",
+    "database_id": "paste-your-d1-database-id"
+  }]
+}
