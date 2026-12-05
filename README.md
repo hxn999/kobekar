@@ -28,3 +28,7 @@ npx wrangler secret put OWNER_SETUP
 ```
 
 Register the owner account on the deployed site using the setup code. Then remove the setup code with `npx wrangler secret delete OWNER_SETUP`. The app keeps sender identity hidden from recipients. The site owner has database access and can review reported letters.
+
+To receive letters from someone without an account, sign in and share the inbox link under **চিঠি পাওয়ার লিংক**. The link points to the recipient's compose form. The recipient needs an account and a guest sender does not. A local link works on the computer running the local server. For friends on other devices, share the link from the deployed site.
+
+Existing local databases are upgraded at startup. For an existing hosted database, apply the new D1 migration before deploying the updated code.

@@ -1,12 +1,28 @@
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import worker from './worker.mjs';
 
 const database = new DatabaseSync(process.env.KOBEKAR_DB || '.kobekar.sqlite');
 database.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
-database.exec(readFileSync(new URL('./migrations/0001_initial.sql', import.meta.url), 'utf8'));
+const migrations = new URL('./migrations/', import.meta.url);
+database.exec('CREATE TABLE IF NOT EXISTS local_migrations (name TEXT PRIMARY KEY)');
+const applied = database.prepare('SELECT 1 FROM local_migrations WHERE name=?');
+const record = database.prepare('INSERT INTO local_migrations(name) VALUES(?)');
+for (const name of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    if (!applied.get(name)) {
+      database.exec(readFileSync(new URL(name, migrations), 'utf8'));
+      record.run(name);
+    }
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+}
 const env = {
   OWNER_HANDLE: process.env.OWNER_HANDLE,
   OWNER_SETUP: process.env.OWNER_SETUP,

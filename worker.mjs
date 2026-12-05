@@ -54,13 +54,16 @@ function auth(signup, error = '', status = 200) {
     (signup ? '<p class="muted">আইডিতে ৩–২৪টি ইংরেজি অক্ষর, সংখ্যা বা আন্ডারস্কোর দাও। পাসওয়ার্ড অন্তত ১০ অক্ষরের।</p><details><summary>মালিকের অ্যাকাউন্ট সেটআপ</summary><label>সেটআপ কোড<input type="password" name="setup" maxlength="128" autocomplete="off"></label></details>' : '')+
     '<button>'+title+'</button></form></section>', null, false, status);
 }
-function compose(user, isOwner, error = '', fields = {}, status = 200) {
+function compose(user, isOwner, error = '', fields = {}, status = 200, guest = null) {
   return page('চিঠি লিখি', '<h1>চিঠি লিখি</h1><section class="card">'+
     (error ? '<p class="error" role="alert">'+safe(error)+'</p>' : '')+
-    '<form method="post" action="/write"><label>বন্ধুর ইউজার আইডি<input name="recipient" required maxlength="25" value="'+safe(fields.recipient)+'"></label>'+
+    '<form method="post" action="'+(guest ? '/send/'+guest.id : '/write')+'">'+
+    (guest ? '<p>প্রাপক @'+safe(guest.handle)+'</p>' :
+      '<label>বন্ধুর ইউজার আইডি<input name="recipient" required maxlength="25" value="'+safe(fields.recipient)+'"></label>')+
     '<label>চিঠি<textarea name="body" required maxlength="3000" rows="7">'+safe(fields.body)+'</textarea></label>'+
     '<label>খোলার সময় (বাংলাদেশ সময়)<input type="datetime-local" name="opens" required value="'+safe(fields.opens)+'"></label>'+
-    '<p class="muted">খাম এখনই যাবে। প্রাপক তোমার আইডি দেখবে না। রিপোর্ট সামলাতে সাইটের মালিক চিঠি ও প্রেরকের তথ্য দেখতে পারেন।</p>'+
+    '<p class="muted">'+(guest ? 'খাম এখনই যাবে। এই লিংক থেকে চিঠি পাঠাতে অ্যাকাউন্ট লাগবে না। রিপোর্ট করা হলে সাইটের মালিক চিঠিটি দেখতে পারবেন।' :
+      'খাম এখনই যাবে। প্রাপক তোমার আইডি দেখবে না। রিপোর্ট সামলাতে সাইটের মালিক চিঠি ও প্রেরকের তথ্য দেখতে পারেন।')+'</p>'+
     '<button>খাম সিল করে পাঠাও</button></form></section>',user,isOwner,status);
 }
 function openDate(value) {
@@ -137,26 +140,29 @@ export async function handle(request, env) {
     await sql('INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)',await hash(session),account.id,now+7*day).run();
     return redirect('/','kobekar='+session+cookieFlags+'; Max-Age=604800');
   }
-  if (!user) return redirect('/login');
-  if (route === '/logout' && method === 'POST') {
-    await sql('DELETE FROM sessions WHERE token=?',token).run();
-    return redirect('/login','kobekar='+cookieFlags+'; Max-Age=0');
-  }
-  if (route === '/' && method === 'GET') {
-    const { results } = await sql('SELECT id, opens FROM letters WHERE recipient=? ORDER BY created DESC LIMIT 100',user.id).all();
-    const cards = results.map(letter => '<article class="card letter"><span class="mini" aria-hidden="true">✉</span><div><h2>নামহীন চিঠি</h2><p>'+time(letter.opens)+' · বাংলাদেশ সময়</p></div>'+
-      (letter.opens <= now ? '<a class="button" href="/letter/'+letter.id+'">খাম খোলো</a>' : '<span class="tag">সিল করা</span>')+'</article>').join('');
-    return page('ইনবক্স','<div class="heading"><div><p class="muted">@'+safe(user.handle)+'</p><h1>আমার ইনবক্স</h1></div><a class="button" href="/write">চিঠি লিখি</a></div>'+
-      (url.searchParams.has('sent') ? '<p class="success" role="status">সিল করা খাম পাঠানো হয়েছে।</p>' : '')+
-      (cards || '<section class="card empty"><div class="envelope" aria-hidden="true"><b>ক</b></div><h2>এখনো কোনো চিঠি নেই</h2><p>বন্ধুকে তোমার ইউজার আইডি দাও, যাতে সে তোমাকে চিঠি পাঠাতে পারে।</p></section>'),user,isOwner);
-  }
-  if (route === '/write') {
-    if (method === 'GET') return compose(user,isOwner);
+  const guestLink = route.match(/^\/send\/([a-f0-9-]{36})$/);
+  if (!user && !guestLink) return redirect('/login');
+  if (route === '/write' || guestLink) {
+    const guest = guestLink ? await sql('SELECT id, handle FROM users WHERE id=? AND disabled=0',guestLink[1]).first() : null;
+    if (guestLink && !guest) return notice('এই চিঠির লিংকটি চালু নেই।',404);
+    const form = (message = '', data = {}, status = 200) => compose(user,isOwner,message,data,status,guest);
+    if (method === 'GET') {
+      if (guest && url.searchParams.has('sent')) {
+        return page('চিঠি পাঠানো হয়েছে','<section class="card"><h1>খাম পৌঁছে গেছে</h1><p>প্রাপক তোমার ঠিক করা সময়ে চিঠিটি খুলতে পারবেন।</p></section>',user,isOwner);
+      }
+      return form();
+    }
     const recipient = (fields.recipient || '').trim().replace(/^@/,'').toLowerCase();
     const body = (fields.body || '').trim();
     const opens = openDate(fields.opens || '');
     if (!body || body.length > 3000 || !Number.isFinite(opens) || opens <= now) {
-      return compose(user,isOwner,'চিঠি লিখে ভবিষ্যতের একটি সময় বেছে নাও।',fields,400);
+      return form('চিঠি লিখে ভবিষ্যতের একটি সময় বেছে নাও।',fields,400);
+    }
+    if (guest) {
+      const sent = await sql('INSERT INTO letters(id,sender,recipient,body,created,opens) SELECT ?,NULL,id,?,?,? FROM users WHERE id=? AND disabled=0 AND (SELECT count(*) FROM letters WHERE recipient=? AND sender IS NULL AND created>?) < 30 RETURNING id',
+        crypto.randomUUID(),body,now,opens,guest.id,guest.id,now-day).first();
+      if (!sent) return form('এখন এই ঠিকানায় চিঠি পাঠানো যাচ্ছে না। পরে চেষ্টা করো।',fields,429);
+      return redirect(route+'?sent');
     }
     const target = await sql('SELECT id FROM users WHERE handle=? AND disabled=0',recipient).first();
     if (!target || target.id === user.id) return compose(user,isOwner,'অন্য একটি চালু ইউজার আইডি দাও।',fields,400);
@@ -164,6 +170,21 @@ export async function handle(request, env) {
       crypto.randomUUID(),user.id,target.id,body,now,opens,user.id,now-day).first();
     if (!sent) return compose(user,isOwner,'আজকের জন্য চিঠি পাঠানোর সীমা শেষ।',fields,429);
     return redirect('/?sent');
+  }
+
+  if (route === '/logout' && method === 'POST') {
+    await sql('DELETE FROM sessions WHERE token=?',token).run();
+    return redirect('/login','kobekar='+cookieFlags+'; Max-Age=0');
+  }
+  if (route === '/' && method === 'GET') {
+    const share = url.origin + '/send/' + user.id;
+    const { results } = await sql('SELECT id, opens FROM letters WHERE recipient=? ORDER BY created DESC LIMIT 100',user.id).all();
+    const cards = results.map(letter => '<article class="card letter"><span class="mini" aria-hidden="true">✉</span><div><h2>নামহীন চিঠি</h2><p>'+time(letter.opens)+' · বাংলাদেশ সময়</p></div>'+
+      (letter.opens <= now ? '<a class="button" href="/letter/'+letter.id+'">খাম খোলো</a>' : '<span class="tag">সিল করা</span>')+'</article>').join('');
+    return page('ইনবক্স','<div class="heading"><div><p class="muted">@'+safe(user.handle)+'</p><h1>আমার ইনবক্স</h1></div><a class="button" href="/write">চিঠি লিখি</a></div>'+
+      (url.searchParams.has('sent') ? '<p class="success" role="status">সিল করা খাম পাঠানো হয়েছে।</p>' : '')+
+      '<section class="card"><label>চিঠি পাওয়ার লিংক<input type="url" readonly value="'+safe(share)+'"></label><p class="muted">এই লিংক খুলে যে কেউ অ্যাকাউন্ট ছাড়াই তোমাকে চিঠি পাঠাতে পারবে।</p></section>'+
+      (cards || '<section class="card empty"><div class="envelope" aria-hidden="true"><b>ক</b></div><h2>এখনো কোনো চিঠি নেই</h2><p>চিঠি পেতে বন্ধুকে তোমার লিংক পাঠাও।</p></section>'),user,isOwner);
   }
   const match = route.match(/^\/letter\/([a-f0-9-]{36})(\/report)?$/);
   if (match) {
@@ -186,12 +207,12 @@ export async function handle(request, env) {
       return redirect('/owner');
     }
     const accounts = await sql('SELECT handle, disabled FROM users ORDER BY handle LIMIT 100').all();
-    const reports = await sql('SELECT users.handle, letters.body FROM letters JOIN users ON sender=users.id WHERE reported=1 ORDER BY created DESC LIMIT 100').all();
+    const reports = await sql('SELECT users.handle, letters.body FROM letters LEFT JOIN users ON sender=users.id WHERE reported=1 ORDER BY created DESC LIMIT 100').all();
     return page('পরিচালনা','<h1>পরিচালনা</h1><section class="card"><h2>অ্যাকাউন্ট</h2>'+
       accounts.results.map(a => '<div class="admin-row"><span>@'+safe(a.handle)+'</span>'+
       (a.handle === user.handle ? '<span>Owner</span>' : '<form method="post" action="/owner"><input type="hidden" name="handle" value="'+safe(a.handle)+'"><input type="hidden" name="restore" value="'+(a.disabled ? 1 : 0)+'"><button class="text">'+(a.disabled ? 'চালু করো' : 'বন্ধ করো')+'</button></form>')+'</div>').join('')+
       '</section><section class="card"><h2>রিপোর্ট করা চিঠি</h2>'+
-      (reports.results.map(r => '<article><p>প্রেরক @'+safe(r.handle)+'</p><p class="body">'+safe(r.body)+'</p></article>').join('') || '<p>কোনো রিপোর্ট নেই।</p>')+'</section>',user,isOwner);
+      (reports.results.map(r => '<article><p>প্রেরক '+(r.handle ? '@'+safe(r.handle) : 'অ্যাকাউন্ট ছাড়া পাঠানো')+'</p><p class="body">'+safe(r.body)+'</p></article>').join('') || '<p>কোনো রিপোর্ট নেই।</p>')+'</section>',user,isOwner);
   }
   return notice('এই পাতাটি পাওয়া যায়নি।',404);
 }
