@@ -1,0 +1,9 @@
+ALTER TABLE letters ADD COLUMN read_at INTEGER;
+ALTER TABLE letters ADD COLUMN theme TEXT NOT NULL DEFAULT 'moon';
+ALTER TABLE letters ADD COLUMN seal TEXT NOT NULL DEFAULT 'red';
+ALTER TABLE letters ADD COLUMN hint TEXT;
+ALTER TABLE letters ADD COLUMN reaction TEXT;
+ALTER TABLE letters ADD COLUMN reply_to TEXT;
+ALTER TABLE letters ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS letters_reported ON letters(reported);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
