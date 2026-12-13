@@ -13,7 +13,7 @@ A website for sending sealed letters that unlock at a chosen time.
 - **Anonymous replies.** A recipient can reply to an account sender's letter without learning who wrote it. Replies can go back and forth.
 - **Inbox tools.** Filters (ready / sealed / read), a "new" badge, archive, report, and copy or share for the guest link.
 - **Settings.** Change your password, sign out of other devices, and switch between the night theme and the dawn theme.
-- **Owner dashboard.** Site totals, a report queue (dismiss, delete the letter, or disable the sender), and account search with per-account letter counts.
+- **Owner dashboard.** Site totals, a report queue (dismiss, delete the letter, or disable the sender), account list with join dates and password reset, and a page listing every letter with sender and recipient, sealed ones included. Users are told this on the signup and compose pages. Passwords are stored only as hashes and cannot be viewed.
 
 The site works fully without JavaScript. The small script at `/app.js` (in `client.mjs`) only adds the live clocks, presets, preview, copy/share and the skip gesture. The design brief is in `PRODUCT.md`.
 
@@ -42,7 +42,7 @@ npx wrangler deploy
 npx wrangler secret put OWNER_SETUP
 ```
 
-Register the owner account on the deployed site using the setup code. Then remove the setup code with `npx wrangler secret delete OWNER_SETUP`. The app keeps sender identity hidden from recipients. The site owner has database access and can review reported letters.
+Register the owner account on the deployed site using the setup code. Then remove the setup code with `npx wrangler secret delete OWNER_SETUP`. The app keeps sender identity hidden from recipients. The site owner can read every letter and see who sent it, and the app says so to users.
 
 To receive letters from someone without an account, sign in and share the inbox link under **চিঠি পাওয়ার লিংক**. The link points to the recipient's compose form. The recipient needs an account and a guest sender does not. A local link works on the computer running the local server. For friends on other devices, share the link from the deployed site.
 

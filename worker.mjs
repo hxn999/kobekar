@@ -102,7 +102,7 @@ const asset = (body, type, pinned) => new Response(body, {headers:{...headers, '
 
 function page(ctx, title, content, status = 200, bodyClass = '') {
   const {user, isOwner, theme, route} = ctx;
-  const tab = (href, label, ic) => '<a href="'+href+'"'+(route === href ? ' aria-current="page"' : '')+'>'+svg(ic)+'<span>'+label+'</span></a>';
+  const tab = (href, label, ic) => '<a href="'+href+'"'+(route === href || (href === '/owner' && route.startsWith('/owner/')) ? ' aria-current="page"' : '')+'>'+svg(ic)+'<span>'+label+'</span></a>';
   const tabs = user ? '<nav class="tabs" aria-label="প্রধান মেনু">'+tab('/','ইনবক্স','inbox')+tab('/write','লিখি','pen')+tab('/sent','পাঠানো','sent')+
     tab('/settings','সেটিংস','gear')+(isOwner ? tab('/owner','পরিচালনা','shield') : '')+'</nav>' : '';
   const light = theme === 'light';
@@ -130,6 +130,8 @@ const alert = (message, kind = 'error') => message ?
   '<p class="alert '+kind+'" role="'+(kind === 'error' ? 'alert' : 'status')+'">'+svg(kind === 'error' ? 'alert' : 'check')+'<span>'+safe(message)+'</span></p>' : '';
 const toast = message => message ? '<p class="toast" role="status">'+svg('check')+'<span>'+safe(message)+'</span></p>' : '';
 
+const ADMIN_NOTICE = 'মনে রেখো: সাইটের অ্যাডমিন সব চিঠি ও প্রেরকের আইডি দেখতে পারেন, খাম সিল করা থাকলেও।';
+
 function auth(ctx, signup, error = '', status = 200, handleValue = '') {
   const action = signup ? '/signup' : '/login';
   const title = signup ? 'অ্যাকাউন্ট খুলি' : 'লগইন';
@@ -143,7 +145,7 @@ function auth(ctx, signup, error = '', status = 200, handleValue = '') {
     '<h2>'+(signup ? 'নতুন খাতা খোলো' : 'আবার স্বাগতম')+'</h2>' + alert(error) +
     '<form method="post" action="'+action+'"><label class="field">ইউজার আইডি<input name="handle" value="'+safe(handleValue)+'" placeholder="যেমন: rifat" required pattern="[A-Za-z0-9_]{3,24}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>' +
     '<label class="field">পাসওয়ার্ড<input type="password" name="password" required minlength="10" maxlength="128" autocomplete="'+(signup ? 'new-password' : 'current-password')+'"></label>' +
-    (signup ? '<p class="help">আইডিতে ৩–২৪টি ইংরেজি অক্ষর, সংখ্যা বা আন্ডারস্কোর দাও। পাসওয়ার্ড অন্তত ১০ অক্ষরের।</p>' +
+    (signup ? '<p class="help">আইডিতে ৩–২৪টি ইংরেজি অক্ষর, সংখ্যা বা আন্ডারস্কোর দাও। পাসওয়ার্ড অন্তত ১০ অক্ষরের।</p><p class="help">'+ADMIN_NOTICE+'</p>' +
       '<details class="setup"><summary>মালিকের অ্যাকাউন্ট সেটআপ</summary><label class="field">সেটআপ কোড<input type="password" name="setup" maxlength="128" autocomplete="off"></label></details>' : '') +
     '<button class="btn wide">'+title+svg('arrow')+'</button></form></section></div>', status, 'auth-page');
 }
@@ -159,9 +161,9 @@ function compose(ctx, {error = '', fields = {}, status = 200, guest = null, repl
   const action = guest ? '/send/'+guest.id : reply ? '/letter/'+reply.id+'/reply' : '/write';
   const heading = guest ? '<p class="greet">অ্যাকাউন্ট লাগবে না</p><h1 class="title">@'+safe(guest.handle)+'-কে একটা সিল করা চিঠি</h1>' :
     reply ? '<p class="greet">নামহীন আলাপ</p><h1 class="title">উত্তর লেখো</h1>' : '<p class="greet">নতুন খাম</p><h1 class="title">চিঠি লিখি</h1>';
-  const note = guest ? 'খাম এখনই পৌঁছে যাবে, কিন্তু খুলবে তোমার ঠিক করা সময়ে। রিপোর্ট করা হলে সাইটের মালিক চিঠিটি দেখতে পারবেন।' :
-    reply ? 'উত্তরটি যাবে সেই নামহীন প্রেরকের কাছে। তুমি তাঁর পরিচয় জানবে না।' :
-    'প্রাপক তোমার আইডি দেখবে না। খাম খুললে আর প্রতিক্রিয়া দিলে তুমি জানতে পারবে। রিপোর্ট সামলাতে সাইটের মালিক প্রেরকের তথ্য দেখতে পারেন।';
+  const note = guest ? 'খাম এখনই পৌঁছে যাবে, কিন্তু খুলবে তোমার ঠিক করা সময়ে। ' + ADMIN_NOTICE :
+    reply ? 'উত্তরটি যাবে সেই নামহীন প্রেরকের কাছে। তুমি তাঁর পরিচয় জানবে না। ' + ADMIN_NOTICE :
+    'প্রাপক তোমার আইডি দেখবে না। খাম খুললে আর প্রতিক্রিয়া দিলে তুমি জানতে পারবে। ' + ADMIN_NOTICE;
   const swatches = (name, map, current, cls) => '<fieldset class="swatches"><legend>'+(name === 'theme' ? 'কাগজ' : 'গালার সিল')+'</legend><div>'+
     Object.entries(map).map(([key,label]) => '<label class="swatch '+cls+key+'"><input type="radio" name="'+name+'" value="'+key+'"'+(key === current ? ' checked' : '')+'><span>'+label+'</span></label>').join('')+'</div></fieldset>';
   const form = '<form method="post" action="'+action+'" class="compose-form panel">' + alert(error) +
@@ -299,7 +301,7 @@ export async function handle(request, env) {
       if (account || (owner(env,{handle:handleValue}) && (!env.OWNER_SETUP || !equal(await hash(fields.setup || ''),await hash(env.OWNER_SETUP))))) return auth(ctx,true,'এই আইডিটি ব্যবহার করা যাচ্ছে না।',409,handleValue);
       const id = crypto.randomUUID();
       const salt = random();
-      const created = await sql('INSERT INTO users(id,handle,salt,password) VALUES(?,?,?,?) ON CONFLICT(handle) DO NOTHING RETURNING id',id,handleValue,salt,await passwordHash(password,salt)).first();
+      const created = await sql('INSERT INTO users(id,handle,salt,password,created) VALUES(?,?,?,?,?) ON CONFLICT(handle) DO NOTHING RETURNING id',id,handleValue,salt,await passwordHash(password,salt),now).first();
       if (!created) return auth(ctx,true,'এই আইডিটি ব্যবহার করা যাচ্ছে না।',409,handleValue);
       account = created;
     } else {
@@ -386,7 +388,7 @@ export async function handle(request, env) {
   }
 
   if (route === '/sent' && method === 'GET') {
-    const { results } = await sql('SELECT letters.id, letters.recipient, users.handle, body, created, opens, read_at, reaction, reply_to, theme, seal, hint FROM letters JOIN users ON users.id=letters.recipient WHERE sender=? ORDER BY created DESC LIMIT 200',user.id).all();
+    const { results } = await sql('SELECT letters.id, letters.recipient, users.handle, body, letters.created, opens, read_at, reaction, reply_to, theme, seal, hint FROM letters JOIN users ON users.id=letters.recipient WHERE sender=? ORDER BY letters.created DESC LIMIT 200',user.id).all();
     const opened = results.filter(l => l.read_at).length;
     const sealed = results.filter(l => l.opens > now).length;
     const who = l => l.recipient === user.id ? 'ভবিষ্যতের আমি' : l.reply_to ? 'নামহীন প্রেরককে উত্তর' : '@'+safe(l.handle);
@@ -504,25 +506,59 @@ export async function handle(request, env) {
       '</div></section></div>');
   }
 
-  if (route === '/owner') {
+  if (route === '/owner' || route === '/owner/letters') {
     if (!isOwner) return notice('এই পাতায় ঢোকার অনুমতি নেই।',403);
+    const sections = '<nav class="filters" aria-label="পরিচালনার অংশ">'+[['/owner','অ্যাকাউন্ট ও রিপোর্ট'],['/owner/letters','সব চিঠি']].map(([href,label]) =>
+      '<a href="'+href+'"'+(route === href ? ' aria-current="true"' : '')+'>'+label+'</a>').join('')+'</nav>';
+    const head = '<div class="page-head"><div><p class="greet">মালিকের ঘর</p><h1 class="title">পরিচালনা</h1></div></div>';
+    const searchBox = (action, q) => '<form method="get" action="'+action+'" class="search" role="search"><input name="q" value="'+safe(q)+'" placeholder="আইডি খোঁজো" aria-label="আইডি খোঁজো" autocapitalize="none"><button class="icon-btn" aria-label="খোঁজো">'+svg('search')+'</button></form>';
+    const like = q => '%'+q.replace(/_/g,'\\_')+'%';
+    if (route === '/owner/letters') {
+      if (method !== 'GET') return notice('এই অনুরোধ গ্রহণ করা যায়নি।',405);
+      const q = (url.searchParams.get('q') || '').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,24);
+      const pageNo = Math.min(10000, Math.max(1, parseInt(url.searchParams.get('p'),10) || 1));
+      const { results } = await sql("SELECT s.handle sender, r.handle recipient, l.body, l.hint, l.created, l.opens, l.read_at, l.theme, l.reported FROM letters l LEFT JOIN users s ON s.id=l.sender JOIN users r ON r.id=l.recipient WHERE COALESCE(s.handle,'') LIKE ? ESCAPE '\\' OR r.handle LIKE ? ESCAPE '\\' ORDER BY l.created DESC LIMIT 51 OFFSET ?",
+        like(q),like(q),(pageNo-1)*50).all();
+      const link = n => '/owner/letters?p='+n+(q ? '&q='+q : '');
+      const items = results.slice(0,50).map(l => '<article class="report"><p class="row-title">'+(l.sender ? '@'+safe(l.sender) : 'অ্যাকাউন্ট ছাড়া')+' → @'+safe(l.recipient)+'</p>' +
+        '<p class="row-meta">লেখা '+time(l.created)+' · খুলবে '+time(l.opens)+' · '+(l.opens > now ? 'সিল করা' : l.read_at ? 'পড়া হয়েছে' : 'খোলার অপেক্ষায়')+(l.reported === 1 ? ' · রিপোর্ট করা' : '')+'</p>' +
+        '<details><summary>চিঠিটা দেখো</summary><div class="mini-paper t-'+themeOf(l.theme)+'">'+safe(l.body)+(l.hint ? '<p class="sign">— '+safe(l.hint)+'</p>' : '')+'</div></details></article>').join('');
+      return page(ctx,'সব চিঠি',head+sections+'<section class="panel"><div class="panel-head"><h2>সব চিঠি</h2>'+searchBox('/owner/letters',q)+'</div>' +
+        (items || '<p class="muted">কোনো চিঠি পাওয়া যায়নি।</p>') +
+        '<div class="actions">'+(pageNo > 1 ? '<a class="btn ghost small" href="'+link(pageNo-1)+'">নতুনগুলো</a>' : '')+(results.length > 50 ? '<a class="btn ghost small" href="'+link(pageNo+1)+'">আরও পুরনো</a>' : '')+'</div></section>');
+    }
+    let temporary = null;
     if (method === 'POST') {
       const action = fields.action;
       if (action === 'disable' || action === 'restore') await sql('UPDATE users SET disabled=? WHERE handle=? AND id<>?',action === 'disable' ? 1 : 0,fields.handle || '',user.id).run();
       if (action === 'disable') await sql('DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE handle=? AND id<>?)',fields.handle || '',user.id).run();
       if (action === 'dismiss') await sql('UPDATE letters SET reported=2 WHERE id=? AND reported=1',fields.id || '').run();
       if (action === 'remove') await sql('DELETE FROM letters WHERE id=? AND reported=1',fields.id || '').run();
-      const q = (fields.q || '').replace(/[^a-z0-9_]/g,'');
-      return redirect('/owner?done=saved'+(q ? '&q='+q : ''));
+      if (action === 'reset') {
+        const target = await sql('SELECT id, handle FROM users WHERE handle=? AND id<>?',fields.handle || '',user.id).first();
+        if (target) {
+          const password = random().slice(0,14);
+          const salt = random();
+          await sql('UPDATE users SET salt=?, password=? WHERE id=?',salt,await passwordHash(password,salt),target.id).run();
+          await sql('DELETE FROM sessions WHERE user_id=?',target.id).run();
+          temporary = {handle:target.handle, password};
+        }
+      }
+      // A new password is shown in this response only, never put in a URL.
+      if (!temporary) {
+        const q = (fields.q || '').replace(/[^a-z0-9_]/g,'');
+        return redirect('/owner?done=saved'+(q ? '&q='+q : ''));
+      }
     }
     const q = (url.searchParams.get('q') || '').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,24);
     const stats = await sql('SELECT (SELECT count(*) FROM users) users, (SELECT count(*) FROM users WHERE disabled=1) disabled, (SELECT count(*) FROM letters) letters, (SELECT count(*) FROM letters WHERE opens>?) sealed, (SELECT count(*) FROM letters WHERE read_at IS NOT NULL) opened, (SELECT count(*) FROM letters WHERE sender IS NULL) guest, (SELECT count(*) FROM letters WHERE reported=1) reports',now).first();
-    const accounts = await sql("SELECT handle, disabled, (SELECT count(*) FROM letters WHERE sender=users.id) sent, (SELECT count(*) FROM letters WHERE recipient=users.id) received FROM users WHERE handle LIKE ? ESCAPE '\\' ORDER BY handle LIMIT 100",
-      '%'+q.replace(/_/g,'\\_')+'%').all();
-    const reports = await sql('SELECT letters.id, users.handle, letters.body, letters.created FROM letters LEFT JOIN users ON sender=users.id WHERE reported=1 ORDER BY created DESC LIMIT 100').all();
+    const accounts = await sql("SELECT handle, disabled, created, (SELECT count(*) FROM letters WHERE sender=users.id) sent, (SELECT count(*) FROM letters WHERE recipient=users.id) received FROM users WHERE handle LIKE ? ESCAPE '\\' ORDER BY created DESC, handle LIMIT 500",
+      like(q)).all();
+    const reports = await sql('SELECT letters.id, users.handle, letters.body, letters.created FROM letters LEFT JOIN users ON sender=users.id WHERE reported=1 ORDER BY letters.created DESC LIMIT 100').all();
     const hidden = (name, value) => '<input type="hidden" name="'+name+'" value="'+safe(value)+'">';
     const act = (action, label, extra, cls = 'link', confirm = '') => '<form method="post" action="/owner"'+(confirm ? ' data-confirm="'+confirm+'"' : '')+'>'+hidden('action',action)+extra+hidden('q',q)+'<button class="'+cls+'">'+label+'</button></form>';
-    return page(ctx,'পরিচালনা','<div class="page-head"><div><p class="greet">মালিকের ঘর</p><h1 class="title">পরিচালনা</h1></div></div>' + toast(flashes[url.searchParams.get('done')]) +
+    return page(ctx,'পরিচালনা',head + sections + toast(flashes[url.searchParams.get('done')]) +
+      (temporary ? alert('@'+temporary.handle+' এর নতুন পাসওয়ার্ড: '+temporary.password+' (এটা শুধু একবারই দেখা যাবে)','success') : '') +
       '<p class="ledger"><span><b>'+num(stats.users)+'</b> অ্যাকাউন্ট ('+num(stats.disabled)+' বন্ধ)</span><span><b>'+num(stats.letters)+'</b> চিঠি</span><span><b>'+num(stats.sealed)+'</b> সিল করা</span>' +
       '<span><b>'+num(stats.opened)+'</b> পড়া হয়েছে</span><span><b>'+num(stats.guest)+'</b> অতিথির</span><span class="'+(stats.reports ? 'warn' : '')+'"><b>'+num(stats.reports)+'</b> রিপোর্ট বাকি</span></p>' +
       '<section class="panel"><h2>রিপোর্ট করা চিঠি</h2>'+(reports.results.map(r => '<article class="report"><p class="row-meta">প্রেরক '+(r.handle ? '@'+safe(r.handle) : 'অ্যাকাউন্ট ছাড়া পাঠানো')+' · '+time(r.created)+'</p>' +
@@ -530,12 +566,12 @@ export async function handle(request, env) {
         act('remove','চিঠি মুছে ফেলো',hidden('id',r.id),'btn ghost small danger','চিঠিটি স্থায়ীভাবে মুছে ফেলবে?') +
         (r.handle && r.handle !== user.handle ? act('disable','প্রেরকের অ্যাকাউন্ট বন্ধ করো',hidden('handle',r.handle),'btn ghost small danger','@'+safe(r.handle)+' অ্যাকাউন্ট বন্ধ করবে?') : '')+'</div></article>').join('') ||
         '<p class="muted">কোনো রিপোর্ট বাকি নেই। সব শান্ত।</p>')+'</section>' +
-      '<section class="panel"><div class="panel-head"><h2>অ্যাকাউন্ট</h2><form method="get" action="/owner" class="search" role="search"><input name="q" value="'+safe(q)+'" placeholder="আইডি খোঁজো" aria-label="আইডি খোঁজো" autocapitalize="none"><button class="icon-btn" aria-label="খোঁজো">'+svg('search')+'</button></form></div>' +
-      '<div class="table-wrap"><table class="table"><thead><tr><th scope="col">আইডি</th><th scope="col" class="num">পাঠানো</th><th scope="col" class="num">পাওয়া</th><th scope="col">অবস্থা</th><th scope="col"><span class="sr">কাজ</span></th></tr></thead><tbody>' +
-      (accounts.results.map(a => '<tr><td>@'+safe(a.handle)+'</td><td class="num">'+num(a.sent)+'</td><td class="num">'+num(a.received)+'</td>' +
+      '<section class="panel"><div class="panel-head"><h2>অ্যাকাউন্ট</h2>'+searchBox('/owner',q)+'</div>' +
+      '<div class="table-wrap"><table class="table"><thead><tr><th scope="col">আইডি</th><th scope="col">যোগ দিয়েছে</th><th scope="col" class="num">পাঠানো</th><th scope="col" class="num">পাওয়া</th><th scope="col">অবস্থা</th><th scope="col"><span class="sr">কাজ</span></th></tr></thead><tbody>' +
+      (accounts.results.map(a => '<tr><td><a href="/owner/letters?q='+safe(a.handle)+'">@'+safe(a.handle)+'</a></td><td>'+(a.created ? shortDate(a.created) : '—')+'</td><td class="num">'+num(a.sent)+'</td><td class="num">'+num(a.received)+'</td>' +
         '<td>'+(a.handle === user.handle ? '<span class="pill opened">মালিক</span>' : a.disabled ? '<span class="pill off">বন্ধ</span>' : '<span class="pill waiting">চালু</span>')+'</td>' +
-        '<td>'+(a.handle === user.handle ? '' : act(a.disabled ? 'restore' : 'disable',a.disabled ? 'চালু করো' : 'বন্ধ করো',hidden('handle',a.handle),'link small',a.disabled ? '' : '@'+safe(a.handle)+' অ্যাকাউন্ট বন্ধ করবে?'))+'</td></tr>').join('') ||
-        '<tr><td colspan="5" class="muted">কোনো অ্যাকাউন্ট মেলেনি।</td></tr>')+'</tbody></table></div></section>');
+        '<td>'+(a.handle === user.handle ? '' : '<div class="row-acts">'+act('reset','নতুন পাসওয়ার্ড',hidden('handle',a.handle),'link small','@'+safe(a.handle)+' এর পাসওয়ার্ড বদলে দেবে?')+act(a.disabled ? 'restore' : 'disable',a.disabled ? 'চালু করো' : 'বন্ধ করো',hidden('handle',a.handle),'link small',a.disabled ? '' : '@'+safe(a.handle)+' অ্যাকাউন্ট বন্ধ করবে?')+'</div>')+'</td></tr>').join('') ||
+        '<tr><td colspan="6" class="muted">কোনো অ্যাকাউন্ট মেলেনি।</td></tr>')+'</tbody></table></div></section>');
   }
   return notice('এই পাতাটি পাওয়া যায়নি।',404);
 }

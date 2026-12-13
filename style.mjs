@@ -428,6 +428,8 @@ html[data-theme=light] .progress .fill{fill:var(--hl)}
 .table tr:last-child td{border-bottom:0}
 .table .num{text-align:end;font-variant-numeric:tabular-nums}
 .table td:last-child{text-align:end}
+.row-acts{display:flex;gap:.9rem;justify-content:flex-end}
+.report details{margin-top:.35rem}
 
 /* ── responsive ────────────────────────── */
 @media (max-width:60rem){
